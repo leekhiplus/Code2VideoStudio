@@ -1,0 +1,58 @@
+name: Build Android (auto unzip)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Using $ZIP"
+          mkdir -p project
+          unzip -q -o "$ZIP" -d project
+          ROOT=$(dirname "$(find project -name settings.gradle | head -n 1)")
+          if [ "$ROOT" != "project" ]; then
+            mv "$ROOT"/* project/ 2>/dev/null || true
+            mv "$ROOT"/.[!.]* project/ 2>/dev/null || true
+          fi
+          ls project
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+          build-root-directory: project
+
+      - name: Build debug APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Code2VideoStudio-debug-apk
+          path: project/app/build/outputs/apk/debug/*.apk
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: project/app/build/reports/tests/
+          if-no-files-found: ignore
