@@ -13,7 +13,7 @@ jobs:
 
       - name: Unzip project
         run: |
-          ZIP=$(ls *.zip | head -n 1)
+          ZIP=$(ls *.zip | tail -n 1)
           echo "Using $ZIP"
           mkdir -p project
           unzip -q -o "$ZIP" -d project
